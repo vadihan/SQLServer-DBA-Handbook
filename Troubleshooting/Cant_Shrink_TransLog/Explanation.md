@@ -67,10 +67,9 @@ To test the observation responsibly:
 
 1. Capture `log_reuse_wait_desc`, `sys.dm_db_log_stats`, and VLF details.
 2. Record the time and workload.
-3. Do not run `FREEPROCCACHE` on production solely for this test.
-4. In an isolated test environment, compare before/after measurements.
-5. Check whether the reuse wait changed and whether active VLF placement changed.
-6. Remember that clearing the plan cache can cause widespread recompilation and CPU pressure.
+3. In an isolated test environment, compare before/after measurements.
+4. Check whether the reuse wait changed and whether active VLF placement changed.
+5. Remember that clearing the plan cache can cause widespread recompilation and CPU pressure.
 
 ## 6. Right-sizing after the incident
 
