@@ -2,7 +2,7 @@
 
 ## Step 1 – Execute the SQL Script
 
-Execute `AutomaticShrinkingProcess.sql` in SSMS.
+Execute `AutoShrinkingProcess.sql` in SSMS.
 
 The script creates:
 
