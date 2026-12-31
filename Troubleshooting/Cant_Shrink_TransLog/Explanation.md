@@ -63,21 +63,13 @@ Use `sys.dm_db_log_info` to inspect VLF positions and active status. A subsequen
 Do not repeatedly loop shrink commands. Diagnose the VLF layout and the reason for active log records first.
 
 
-To test the observation responsibly:
-
-1. Capture `log_reuse_wait_desc`, `sys.dm_db_log_stats`, and VLF details.
-2. Record the time and workload.
-3. In an isolated test environment, compare before/after measurements.
-4. Check whether the reuse wait changed and whether active VLF placement changed.
-5. Remember that clearing the plan cache can cause widespread recompilation and CPU pressure.
-
-## 6. Right-sizing after the incident
+## 5. Right-sizing after the incident
 
 After resolving the blocker:
 
 - Estimate the log size required by normal peak workload, maintenance, and recovery operations.
 - Pre-size the log to a realistic size.
-- Configure a fixed-size autogrowth increment (MB), not a percentage.
+- Configure a fixed-size autogrowth increment (MB), not a percentage !!
 - Keep sufficient disk capacity and monitor log usage.
 - Maintain a log backup schedule for FULL/BULK_LOGGED recovery.
 - Avoid routine shrink-and-regrow cycles.
