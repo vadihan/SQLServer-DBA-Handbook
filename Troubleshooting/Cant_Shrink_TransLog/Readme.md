@@ -52,13 +52,6 @@ SELECT
 FROM sys.dm_db_log_stats(DB_ID());
 ```
 
-## Important: `DBCC FREEPROCCACHE`
-
-`DBCC FREEPROCCACHE` clears cached execution plans. It is **not** a transaction-log truncation command and does not directly mark VLFs inactive or shrink an `.ldf` file.
-
-If a shrink appears to work after `FREEPROCCACHE`, treat that as an observed correlation, not proof of causation. Other events may have occurred at the same time (for example, a log backup, checkpoint, transaction completion, or replica catch-up). Capture `log_reuse_wait_desc`, log usage, and VLF state immediately before and after each test.
-
-Do not run a global `DBCC FREEPROCCACHE` in production merely to shrink a log. Clearing the plan cache can cause widespread recompilation and a temporary CPU/performance impact.
 
 ## Safety notes
 
