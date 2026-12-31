@@ -17,7 +17,7 @@ Instead of manually executing `DBCC SHRINKFILE` repeatedly, this script performs
 
 ### Files
 
-- `AutomaticShrinkingProcess.sql` – SQL script containing the logging table, stored procedure, and execution example.
+- `AutoShrinkingProcess.sql` – SQL script containing the logging table, stored procedure, and execution example.
 - `HOWTO.md` – Setup and usage instructions.
 
 **Note:** Database shrinking can cause index fragmentation and performance degradation. Use this script only when there is a justified space reclamation requirement, and evaluate the impact before production execution.
