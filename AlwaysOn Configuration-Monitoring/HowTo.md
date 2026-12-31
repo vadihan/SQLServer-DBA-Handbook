@@ -11,16 +11,12 @@ The process scans a specified backup directory, identifies the relevant `.trn` f
 ## Workflow
 
 ```mermaid
-flowchart TD
-    A["1. Prepare backup directory"] --> B["2. Specify backup directory path"]
-    B --> C["3. Generate RESTORE LOG commands"]
-    C --> D["4. Copy generated SQL script"]
-    D --> E["5. Execute RESTORE commands"]
-    E --> F{"Execution interrupted?"}
-    F -- "Yes" --> G["Execute the generated commands again"]
-    G --> H["Previously restored files return 'already restored' messages"]
-    H --> I["Continue with remaining log backups"]
-    F -- "No" --> J["6. Complete the restore process"]
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "10px"}, "flowchart": {"nodeSpacing": 12, "rankSpacing": 16, "padding": 4, "curve": "linear"}}}%%
+flowchart LR
+    A["1. Backup directory<br/>Copy log backups after last DIFF"] --> B["2. Specify backup path"] --> C["3. Generate RESTORE LOG commands<br/>Scan and sort .trn files"] --> D["4. Copy generated SQL<br/>Paste into new SSMS query"] --> E["5. Execute RESTORE commands"] --> F["6. Continue restoring remaining log backups"]
+    E --> G{"Execution<br/>interrupted?"}
+    G -- Yes --> H["Execute again"] --> I["Previously restored files<br/>Already restored messages"] --> F
+    G -- No --> F
 ```
 
 ## Usage
