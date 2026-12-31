@@ -1,7 +1,7 @@
 /*
     SQL Server Transaction Log Shrink Troubleshooting
     --------------------------------------------------
-    Run this script in the target database context.
+    Run this script in the target database.
     Replace [YourDatabase] and logical file names where indicated.
 
     Read-only diagnostics are separated from optional maintenance commands.
@@ -10,8 +10,13 @@
 
 USE [YourDatabase];
 GO
-
 SET NOCOUNT ON;
+
+-----------------------------------------------------------------------------
+-- A. DIAGNOSE THE ISSUE :
+-----------------------------------------------------------------------------
+-----------------------------------------------------------------------------
+
 
 -------------------------------------------------------------------------------
 -- 1. Database state and current log reuse wait
@@ -30,6 +35,7 @@ GO
 -------------------------------------------------------------------------------
 -- 2. Physical log file size and growth configuration
 -------------------------------------------------------------------------------
+
 SELECT
     DB_NAME() AS database_name,
     mf.name AS logical_file_name,
@@ -63,6 +69,7 @@ GO
 -- 4. Detailed log statistics
 --    Requires a SQL Server version that supports sys.dm_db_log_stats.
 -------------------------------------------------------------------------------
+
 SELECT
     total_log_size_mb,
     active_log_size_mb,
@@ -76,11 +83,12 @@ SELECT
 FROM sys.dm_db_log_stats(DB_ID());
 GO
 
+
 -------------------------------------------------------------------------------
 -- 5. VLF layout
---    Active VLFs near the physical end of the file can prevent shrink
---    from reaching the requested target.
+--    Active VLFs near the physical end of the file can prevent shrink from reaching the requested target.
 -------------------------------------------------------------------------------
+
 SELECT
     file_id,
     vlf_begin_offset / 1024.0 / 1024.0 AS vlf_start_mb,
@@ -101,13 +109,13 @@ GO
 -------------------------------------------------------------------------------
 -- 7. Active transactions associated with this database
 -------------------------------------------------------------------------------
+
 SELECT
     DB_NAME(dbt.database_id) AS database_name,
     at.transaction_id,
     at.name AS transaction_name,
     at.transaction_begin_time,
-    DATEDIFF(MINUTE, at.transaction_begin_time, SYSDATETIME())
-        AS transaction_age_minutes,
+    DATEDIFF(MINUTE, at.transaction_begin_time, SYSDATETIME()) AS transaction_age_minutes,
     at.transaction_state,
     st.session_id,
     s.login_name,
@@ -118,21 +126,19 @@ SELECT
     r.wait_type,
     r.blocking_session_id
 FROM sys.dm_tran_database_transactions AS dbt
-JOIN sys.dm_tran_active_transactions AS at
-    ON at.transaction_id = dbt.transaction_id
-LEFT JOIN sys.dm_tran_session_transactions AS st
-    ON st.transaction_id = at.transaction_id
-LEFT JOIN sys.dm_exec_sessions AS s
-    ON s.session_id = st.session_id
-LEFT JOIN sys.dm_exec_requests AS r
-    ON r.session_id = st.session_id
-WHERE dbt.database_id = DB_ID()
+	JOIN sys.dm_tran_active_transactions AS at ON at.transaction_id = dbt.transaction_id
+	LEFT JOIN sys.dm_tran_session_transactions AS st ON st.transaction_id = at.transaction_id
+	LEFT JOIN sys.dm_exec_sessions AS s ON s.session_id = st.session_id
+	LEFT JOIN sys.dm_exec_requests AS r ON r.session_id = st.session_id
+WHERE 
+	dbt.database_id = DB_ID()
 ORDER BY at.transaction_begin_time;
 GO
 
 -------------------------------------------------------------------------------
 -- 8. Recent transaction log backup history
 -------------------------------------------------------------------------------
+
 SELECT TOP (30)
     bs.backup_start_date,
     bs.backup_finish_date,
@@ -141,8 +147,7 @@ SELECT TOP (30)
     bs.backup_size / 1024.0 / 1024.0 AS backup_size_mb,
     bmf.physical_device_name
 FROM msdb.dbo.backupset AS bs
-LEFT JOIN msdb.dbo.backupmediafamily AS bmf
-    ON bmf.media_set_id = bs.media_set_id
+	LEFT JOIN msdb.dbo.backupmediafamily AS bmf ON bmf.media_set_id = bs.media_set_id
 WHERE bs.database_name = DB_NAME()
 ORDER BY bs.backup_start_date DESC;
 GO
@@ -150,14 +155,14 @@ GO
 -------------------------------------------------------------------------------
 -- 9. Backup / restore requests currently running on this instance
 -------------------------------------------------------------------------------
+
 SELECT
     r.session_id,
     r.command,
     r.status,
     r.percent_complete,
     r.start_time,
-    r.estimated_completion_time / 1000.0 / 60.0
-        AS estimated_remaining_minutes
+    r.estimated_completion_time / 1000.0 / 60.0 AS estimated_remaining_minutes
 FROM sys.dm_exec_requests AS r
 WHERE r.command LIKE '%BACKUP%'
    OR r.command LIKE '%RESTORE%'
@@ -167,6 +172,7 @@ GO
 -------------------------------------------------------------------------------
 -- 10. Availability Group state (returns rows only when applicable)
 -------------------------------------------------------------------------------
+
 SELECT
     ar.replica_server_name,
     drs.database_id,
@@ -178,74 +184,34 @@ SELECT
     drs.redo_queue_size,
     drs.redo_rate
 FROM sys.dm_hadr_database_replica_states AS drs
-JOIN sys.availability_replicas AS ar
-    ON ar.replica_id = drs.replica_id
+	JOIN sys.availability_replicas AS ar ON ar.replica_id = drs.replica_id
 WHERE drs.database_id = DB_ID();
 GO
 
--------------------------------------------------------------------------------
--- 11. ADR / Persistent Version Store diagnostics (SQL Server 2019+)
---     Run this section only on SQL Server 2019 or later.
--------------------------------------------------------------------------------
-/*
-SELECT
-    name,
-    is_accelerated_database_recovery_on
-FROM sys.databases
-WHERE database_id = DB_ID();
-GO
 
-SELECT
-    DB_NAME(database_id) AS database_name,
-    *
-FROM sys.dm_tran_persistent_version_store_stats
-WHERE database_id = DB_ID();
-GO
-*/
+-----------------------------------------------------------------------------
+-- B. ACTIONS : execute only after diagnosing the cause
+-----------------------------------------------------------------------------
+-----------------------------------------------------------------------------
 
--------------------------------------------------------------------------------
--- 12. Optional actions - execute only after diagnosing the cause
--------------------------------------------------------------------------------
 
 /*
 -- SIMPLE recovery: checkpoint may allow log truncation if no other blocker.
+
 CHECKPOINT;
 GO
 
--- FULL / BULK_LOGGED recovery: take a regular log backup to the approved
--- backup location. Do not use COPY_ONLY if the goal is log truncation.
-BACKUP LOG [YourDatabase]
-TO DISK = N'X:\SQLBackups\YourDatabase_Log.trn'
-WITH COMPRESSION, STATS = 10;
+-- FULL / BULK_LOGGED recovery: take a regular log backup to the approved backup location. Do not use COPY_ONLY if the goal is log truncation.
+
+BACKUP LOG [YourDatabase] TO DISK = N'X:\SQLBackups\YourDatabase_Log.trn' WITH COMPRESSION, STATS = 10;
 GO
 
--- Re-check log_reuse_wait_desc, log statistics, and VLF layout after
--- resolving the blocker and performing the required backup/checkpoint.
+-- Re-check log_reuse_wait_desc, log statistics, and VLF layout after resolving the blocker and performing the required backup/checkpoint.
+-- Shrink using the actual logical log file name discovered in section 2. Choose a realistic target size in MB; do not blindly use 1 MB or 1024 MB.
 
--- Shrink using the actual logical log file name discovered in section 2.
--- Choose a realistic target size in MB; do not blindly use 1 MB or 1024 MB.
 DBCC SHRINKFILE (N'YourDatabase_Log', 4096);
 GO
 
 -- Verify the physical file size again using section 2.
 */
 
--------------------------------------------------------------------------------
--- 13. FREEPROCCACHE observation - NOT a recommended log maintenance action
--------------------------------------------------------------------------------
-
-/*
-    DBCC FREEPROCCACHE clears cached execution plans. It does not truncate
-    the transaction log, perform a log backup, checkpoint the database,
-    or deactivate VLFs.
-
-    Do not run this globally in production to try to shrink a log file.
-    It can cause widespread recompilation and CPU/performance impact.
-
-    If investigating an observation in an isolated test environment:
-      1. Capture sections 1, 3, 4, and 5 before the test.
-      2. Record the exact time and workload.
-      3. Run the test only with an approved change/test plan.
-      4. Capture the same diagnostics afterward.
-      5. Compare log_reuse_wait_desc, active log size, and VLF placement.
-*/
